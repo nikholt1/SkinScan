@@ -1,181 +1,261 @@
-import React, {useState, useEffect} from 'react';
+import React, { useState } from 'react';
 import { View, Text, Image, Pressable, StyleSheet, Alert, TextInput } from 'react-native';
-import * as ImagePicker from 'expo-image-picker'
+import * as ImagePicker from 'expo-image-picker';
 import { ChevronRight, History, HeartPulse } from 'lucide-react-native';
 import { scanImage, uploadImage } from '../processHandlers/imageHandler.js';
 
 export default function ScanScreen() {
     const [image, setImage] = useState(null);
     const [verdict, setVerdict] = useState('');
-    
+    const [scanSuccess, setScanSuccess] = useState(false);
+    const [hasAttemptedScan, setHasAttemptedScan] = useState(false);
+    const [patientName, setPatientName] = useState('');
+    const [journal, setJournal] = useState('');
 
     async function takePicture() {
         const permission = await ImagePicker.requestCameraPermissionsAsync();
 
         if (!permission.granted) {
-            Alert.alert(
-                'Permission required',
-                'Camera permission is needed to take a picture.'
-            );
+            Alert.alert('Permission required', 'Camera permission is needed to take a picture.');
             return;
         }
 
         const res = await ImagePicker.launchCameraAsync();
 
-        if (res.canceled) {
-            return;
-        }
+        if (res.canceled) return;
 
         setImage(res.assets[0].uri);
+        setVerdict('');
+        setScanSuccess(false);
+        setHasAttemptedScan(false);
     }
 
     async function chooseImage() {
         try {
             const result = await ImagePicker.launchImageLibraryAsync({
                 mediaTypes: ['images'],
+                allowsEditing: false,
+                quality: 1,
+                exif: false
             });
 
             if (!result.canceled) {
-                setImage(result.assets[0].uri);
+                const asset = result.assets[0];
+
+                console.log('Selected image:', {
+                    uri: asset.uri,
+                    mimeType: asset.mimeType,
+                    width: asset.width,
+                    height: asset.height,
+                    fileSize: asset.fileSize
+                });
+
+                setImage(asset.uri);
+                setVerdict('');
+                setScanSuccess(false);
+                setHasAttemptedScan(false);
             }
         } catch (error) {
             console.error('Image picker error:', error);
             Alert.alert('Error', error.message);
         }
     }
-    async function sendImageToScan(uri) {
 
+    async function sendImageToScan(uri) {
         if (!uri) {
             Alert.alert('Error', 'No image selected');
             return;
         }
 
-        try {
-            
+        setScanSuccess(false);
+        setVerdict('');
+        setHasAttemptedScan(true);
 
+        try {
             const res = await scanImage(uri);
 
-            // Alert.alert(
-            //     'Scan complete',
-            //     `Verdict: ${verdict}`,
-            //     [{ text: 'OK' }]
-            // );
             setVerdict(res);
-            uploadImage();
+            setScanSuccess(true);
         } catch (error) {
-
-            Alert.alert(
-                'Scan failed',
-                error.message
-            );
+            setScanSuccess(false);
+            Alert.alert('Scan failed', error.message);
         }
     }
-    
-    return (
-            <View style={{ flex: 1 }}>
-                {image && (
-                    <Image
-                        source={{ uri: image }}
-                        style={styles.image}
-                    />
-                )}
-                <View style={styles.inputContainer}> 
-                    <View style={styles.imageChoisesContainer}>
-                        <Pressable onPress={takePicture} style={styles.imageChoiseBtn}><Text style={{color: '#FFFFFF', fontWeight: 'bold'}}>Take Picture</Text></Pressable>
-                        <Pressable onPress={chooseImage} style={styles.imageChoiseBtn}><Text style={{color: '#FFFFFF', fontWeight: 'bold'}}>Choose Image</Text></Pressable>
-                    </View>
-                    <TextInput style={styles.inputPatient} id="patientName" placeholder='Patient Name'></TextInput>
-                    <View style={styles.timeContainer}>
-                        <History size={24} color="#1769AA" />
-                        <Text style={styles.inputJournal}>{new Date().toLocaleString()}</Text>
-                    </View>
-                    <TextInput style={styles.inputJournal} id="Journal" placeholder='Journal...'></TextInput>
-                    <View style={styles.verdictContainer}>
-                        <HeartPulse size={35} color="#dc4545" />
-                        <Text>Scan result: {verdict}</Text>
-                        <Text>Percentage verdict: <Text style={styles.percentageVerdict}> {(verdict * 100).toFixed(0)}%</Text></Text>
-                    </View>
-                    
-                </View>
-                <Pressable style={styles.sendImage} onPress={() => sendImageToScan(image)}>
-                    <ChevronRight size={24} color="#ffffff" />
-                    <Text style={styles.sendImageText}>
-                        Send image to scan
-                    </Text>
-                    
-                </Pressable>
 
+    async function saveScan() {
+        try {
+            await uploadImage(
+                image,
+                verdict,
+                patientName,
+                journal,
+                new Date().toLocaleString()
+            );
+
+            Alert.alert('Success', 'Scan saved successfully');
+        } catch (error) {
+            Alert.alert('Error', 'Could not save scan');
+        }
+    }
+
+    return (
+        <View style={{ flex: 1 }}>
+            {image && (
+                <Image
+                    source={{ uri: image }}
+                    style={styles.image}
+                />
+            )}
+
+            <View style={styles.inputContainer}>
+                <View style={styles.imageChoisesContainer}>
+                    <Pressable onPress={takePicture} style={styles.imageChoiseBtn}>
+                        <Text style={styles.buttonText}>Take Picture</Text>
+                    </Pressable>
+
+                    <Pressable onPress={chooseImage} style={styles.imageChoiseBtn}>
+                        <Text style={styles.buttonText}>Choose Image</Text>
+                    </Pressable>
+                </View>
+
+                <TextInput
+                    style={styles.inputPatient}
+                    placeholder="Patient Name"
+                    value={patientName}
+                    onChangeText={setPatientName}
+                />
+
+                <View style={styles.timeContainer}>
+                    <History size={24} color="#1769AA" />
+                    <Text style={styles.inputJournal}>
+                        {new Date().toLocaleString()}
+                    </Text>
+                </View>
+
+                <TextInput
+                    style={styles.inputJournal}
+                    placeholder="Journal..."
+                    value={journal}
+                    onChangeText={setJournal}
+                />
+
+                <View style={styles.verdictContainer}>
+                    <HeartPulse size={35} color="#dc4545" />
+                    <Text>Scan result: {verdict}</Text>
+                    <Text>
+                        Percentage verdict:
+                        <Text style={styles.percentageVerdict}>
+                            {' '}{(Number(verdict) * 100).toFixed(0)}%
+                        </Text>
+                    </Text>
+                </View>
             </View>
+
+            <View style={styles.actionButtons}>
+                {scanSuccess ? (
+                    <>
+                        <Pressable
+                            style={styles.sendImage}
+                            onPress={saveScan}
+                        >
+                            <Text style={styles.sendImageText}>Save</Text>
+                        </Pressable>
+
+                        <Pressable
+                            style={[styles.sendImage, styles.resendButton]}
+                            onPress={() => sendImageToScan(image)}
+                        >
+                            <Text style={styles.sendImageText}>Resend</Text>
+                        </Pressable>
+                    </>
+                ) : (
+                    <Pressable
+                        style={styles.sendImage}
+                        onPress={() => sendImageToScan(image)}
+                    >
+                        <ChevronRight size={24} color="#ffffff" />
+                        <Text style={styles.sendImageText}>
+                            {hasAttemptedScan ? 'Try again' : 'Send image to scan'}
+                        </Text>
+                    </Pressable>
+                )}
+            </View>
+        </View>
     );
 }
 
 const styles = StyleSheet.create({
-image: {
-    padding: 10,
-    width: '100%',
-    height: '30%',
-    borderRadius: 14,
-},
-imageChoisesContainer: {
-    display: 'flex',
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    padding: 10,
-},
-imageChoiseBtn: {
-    backgroundColor: '#1769AA',
-    padding: 20,
-    borderRadius: 12,
-    color: '#FFFFFF',
-    fontWeight: 'bold',
-},
-timeContainer: {
-    paddingLeft: 10,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 1,
-},
-inputContainer: {
-    padding: 10,
-    display: 'flex',
-    gap: 10
-},
-inputPatient: {
-    padding: 10,
-    width: '100%',
-    fontSize: 30
-},
-inputJournal: {
-    padding: 10,
-    width: '100%',
-},
-
-sendImage: {
-    position: 'absolute',
-    bottom: 30,
-    alignSelf: 'center',
-    backgroundColor: '#1769AA',
+    image: {
+        padding: 10,
+        width: '100%',
+        height: '30%',
+        borderRadius: 14,
+    },
+    imageChoisesContainer: {
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        padding: 10,
+    },
+    imageChoiseBtn: {
+        backgroundColor: '#1769AA',
+        padding: 20,
+        borderRadius: 12,
+    },
+    buttonText: {
+        color: '#FFFFFF',
+        fontWeight: 'bold',
+    },
+    timeContainer: {
+        paddingLeft: 10,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 1,
+    },
+    inputContainer: {
+        padding: 10,
+        gap: 10,
+    },
+    inputPatient: {
+        padding: 10,
+        width: '100%',
+        fontSize: 30,
+    },
+    inputJournal: {
+        padding: 10,
+        width: '100%',
+    },
+    actionButtons: {
+        position: 'absolute',
+        bottom: 30,
+        alignSelf: 'center',
+        flexDirection: 'row',
+        justifyContent: 'center',
+        alignItems: 'center',
+        gap: 12,
+    },
+    sendImage: {
+        backgroundColor: '#1769AA',
         flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
         padding: 20,
         borderRadius: 12,
-        marginBottom: 15,
         gap: 12,
-},
-verdictContainer: {
-    display: 'flex',
-    padding: 10,
-    gap: 5,
-
-},
-percentageVerdict: {
-    fontSize: 23,
-    fontWeight: 'bold',
-},
-sendImageText: {
-    color: '#FFFFFF',
-    fontSize: 16,
-    fontWeight: 'bold',
-},
+    },
+    resendButton: {
+        backgroundColor: '#555555',
+    },
+    verdictContainer: {
+        padding: 10,
+        gap: 5,
+    },
+    percentageVerdict: {
+        fontSize: 23,
+        fontWeight: 'bold',
+    },
+    sendImageText: {
+        color: '#FFFFFF',
+        fontSize: 16,
+        fontWeight: 'bold',
+    },
 });

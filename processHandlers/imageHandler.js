@@ -1,21 +1,70 @@
-import { collection, onSnapshot } from "firebase/firestore";
 import { Alert } from 'react-native';
-import { db, storage } from "../firebase";
-import { getStorage, ref, getDownloadURL } from "firebase/storage";
+import * as Location from 'expo-location';
+import { auth, db, storage } from '../firebase.js';
+
+import {
+    collection,
+    onSnapshot,
+    addDoc,
+    serverTimestamp
+} from 'firebase/firestore';
+
+import {
+    ref,
+    getDownloadURL
+} from 'firebase/storage';
+
 import { File } from 'expo-file-system';
 
+export async function uploadImage(uri, verdict, name, journal, timestamp) {
+    try {
+        const user = auth.currentUser;
 
+        if (!user) {
+            throw new Error('No authenticated user');
+        }
 
-export async function uploadImage(uri, verdict, name, jernal, timestamp) {
-    Alert.alert("Uploading image")
+        const permission = await Location.requestForegroundPermissionsAsync();
+
+        if (permission.status !== 'granted') {
+            throw new Error('Location permission denied');
+        }
+
+        const position = await Location.getCurrentPositionAsync({
+            accuracy: Location.Accuracy.Balanced
+        });
+
+        const latitude = position.coords.latitude;
+        const longitude = position.coords.longitude;
+
+        const docRef = await addDoc(collection(db, 'moles'), {
+            Date: timestamp,
+            ImageURL: 'placeholder.jpg',
+            journal: journal,
+            latitude: String(latitude),
+            longitude: String(longitude),
+            name: name,
+            reportedBy: user.displayName || user.email || user.uid,
+            verdict: Number(verdict),
+            userId: user.uid,
+            createdAt: serverTimestamp()
+        });
+
+        Alert.alert('Success', 'Scan uploaded successfully');
+
+        return docRef.id;
+
+    } catch (error) {
+        console.error('Upload failed:', error);
+        Alert.alert('Upload failed', error.message);
+        throw error;
+    }
 }
-
 
 
 
 export function getImages(setImages) {
     const imageCollection = collection(db, "moles");
-    const storage = getStorage();
 
     const unsubscribe = onSnapshot(
         imageCollection,
@@ -44,8 +93,12 @@ export function getImages(setImages) {
 
                     return {
                         id: document.id,
-                        timeStamp: data.Date,
-                        image: imageURL
+                        timeStamp: data.Date || '',
+                        imageURL: data.ImageURL || null,
+                        name: data.name || 'Unknown patient',
+                        journal: data.journal || '',
+                        verdict: Number(data.verdict),
+                        reportedBy: data.reportedBy || 'Unknown'
                     };
                 })
             );
@@ -65,7 +118,7 @@ export function getImages(setImages) {
 
 
 
-const API_URL = 'http://192.168.0.131:5000/cnn/return';
+const API_URL = 'http://172.0.10.2:5000/cnn/return';
 
 export async function scanImage(uri) {
     if (!uri) {

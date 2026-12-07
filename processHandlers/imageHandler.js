@@ -6,15 +6,18 @@ import {
     collection,
     onSnapshot,
     addDoc,
-    serverTimestamp
+    serverTimestamp,
+    updateDoc
 } from 'firebase/firestore';
 
 import {
     ref,
-    getDownloadURL
+    getDownloadURL,
+    uploadBytes
 } from 'firebase/storage';
 
-import { File } from 'expo-file-system';
+
+
 
 export async function uploadImage(uri, verdict, name, journal, timestamp) {
     try {
@@ -24,6 +27,9 @@ export async function uploadImage(uri, verdict, name, journal, timestamp) {
             throw new Error('No authenticated user');
         }
 
+        console.log('Starting image upload...');
+
+        // Get location
         const permission = await Location.requestForegroundPermissionsAsync();
 
         if (permission.status !== 'granted') {
@@ -34,32 +40,56 @@ export async function uploadImage(uri, verdict, name, journal, timestamp) {
             accuracy: Location.Accuracy.Balanced
         });
 
-        const latitude = position.coords.latitude;
-        const longitude = position.coords.longitude;
-
+        // Create Firestore document
         const docRef = await addDoc(collection(db, 'moles'), {
             Date: timestamp,
-            ImageURL: 'placeholder.jpg',
-            journal: journal,
-            latitude: String(latitude),
-            longitude: String(longitude),
-            name: name,
+            ImageURL: null,
+            journal,
+            latitude: String(position.coords.latitude),
+            longitude: String(position.coords.longitude),
+            name,
             reportedBy: user.displayName || user.email || user.uid,
             verdict: Number(verdict),
             userId: user.uid,
             createdAt: serverTimestamp()
         });
 
-        Alert.alert('Success', 'Scan uploaded successfully');
+        console.log('Firestore document created:', docRef.id);
+
+        // Convert local image URI into Blob
+        const response = await fetch(uri);
+        const blob = await response.blob();
+
+        console.log('Image converted to Blob:', blob.size);
+
+        // Upload to Firebase Storage
+        const imageRef = ref(storage, `moles/${docRef.id}.jpg`);
+
+        await uploadBytes(imageRef, blob, {
+            contentType: 'image/jpeg'
+        });
+
+        console.log('Image uploaded to Firebase Storage');
+
+        // Get download URL
+        const downloadURL = await getDownloadURL(imageRef);
+
+        // Update Firestore document
+        await updateDoc(docRef, {
+            ImageURL: downloadURL
+        });
+
+        console.log('Firestore updated with image URL');
 
         return docRef.id;
 
     } catch (error) {
         console.error('Upload failed:', error);
-        Alert.alert('Upload failed', error.message);
         throw error;
     }
 }
+
+
 
 
 
@@ -94,7 +124,7 @@ export function getImages(setImages) {
                     return {
                         id: document.id,
                         timeStamp: data.Date || '',
-                        imageURL: data.ImageURL || null,
+                        imageURL: imageURL,
                         name: data.name || 'Unknown patient',
                         journal: data.journal || '',
                         verdict: Number(data.verdict),
@@ -116,43 +146,47 @@ export function getImages(setImages) {
 
 
 
-
-
-const API_URL = 'http://172.0.10.2:5000/cnn/return';
+const API_URL = 'http://172.20.10.2:5000/cnn/return';
 
 export async function scanImage(uri) {
     if (!uri) {
         throw new Error('No image URI provided');
     }
 
-    // Create a File from the local image URI
-    const file = new File(uri);
+    // Read local image
+    const imageResponse = await fetch(uri);
 
-    console.log('Image size:', file.size);
-    console.log('Image type:', file.type);
+    if (!imageResponse.ok) {
+        throw new Error('Could not read selected image');
+    }
 
-    // Send the actual file as the HTTP request body
+    const blob = await imageResponse.blob();
+
+    // Send image to Flask
     const response = await fetch(API_URL, {
         method: 'POST',
         headers: {
             'Content-Type': 'image/jpeg',
         },
-        body: file,
+        body: blob,
     });
 
     if (!response.ok) {
-        throw new Error(`HTTP error: ${response.status}`);
+        const error = await response.json();
+        throw new Error(error.error || `HTTP error: ${response.status}`);
     }
 
-    const verdict = await response.json();
+    const result = await response.json();
 
-    if (typeof verdict !== 'number') {
-        throw new Error('Expected a number from server');
+    if (
+        typeof result.prediction !== 'number' ||
+        typeof result.gradcam !== 'string'
+    ) {
+        throw new Error('Unexpected response from server');
     }
 
-    return verdict;
+    return result;
 }
-
 
 
 // Delete image from Firebase Storage / Firestore

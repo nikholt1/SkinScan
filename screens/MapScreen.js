@@ -9,45 +9,20 @@ import { db } from '../firebase.js';
 
 export default function MapScreen() {
 
-
     const [location, setLocation] = useState(null);
     const [trackUser, setTrackUser] = useState(true);
-    const [hospitals, setHospitals] = useState([]);
     const [moles, setMoles] = useState([]);
     const mapRef = useRef(null);
     const trackUserRef = useRef(true);
     const [areas, setAreas] = useState([]);
-    const [selectedArea, setSelectedArea] = useState(null);
 
     const [showNewArea, setShowNewArea] = useState(false);
     const [newAreaCoordinates, setNewAreaCoordinates] = useState(null);
     const [newAreaName, setNewAreaName] = useState('');
-    const [newAreaRadius, setNewAreaRadius] = useState('100');
+    const [newAreaRadius, setNewAreaRadius] = useState('');
 
     useEffect(() => {
         let locationSubscription;
-
-        async function getHospitals() {
-            try {
-                const snapshot = await getDocs(collection(db, 'hospitals'));
-
-                const hospitalList = snapshot.docs.map(doc => {
-                    const data = doc.data();
-
-                    return {
-                        id: doc.id,
-                        name: data.name,
-                        latitude: data.latitude,
-                        longitude: data.longitude,
-                    };
-                });
-
-                setHospitals(hospitalList);
-
-            } catch (error) {
-                console.error('Error fetching hospitals:', error);
-            }
-        }
 
         async function getRegisteredMoles() {
             try {
@@ -71,6 +46,7 @@ export default function MapScreen() {
                 console.error('Error fetching moles:', error);
             }
         }
+
         async function getAreas() {
             try {
                 const snapshot = await getDocs(collection(db, 'areas'));
@@ -86,14 +62,11 @@ export default function MapScreen() {
                     };
                 });
 
-
                 setAreas(areaList);
             } catch (error) {
                 console.error('Error fetching areas:', error);
             }
-            
         }
-        
 
         async function getLocation() {
             const { status } =
@@ -114,12 +87,6 @@ export default function MapScreen() {
             };
 
             setLocation(initialLocation);
-
-            // await getHospitals(
-            //     initialLocation.latitude,
-            //     initialLocation.longitude
-            // );
-            await getHospitals();
             await getRegisteredMoles();
             await getAreas();
 
@@ -148,10 +115,7 @@ export default function MapScreen() {
             );
         }
 
-        
         getLocation();
-
-        
 
         return () => {
             locationSubscription?.remove();
@@ -170,11 +134,34 @@ export default function MapScreen() {
         longitudeDelta: 0.05,
     };
 
+    function getAreaDisplay(area) {
+        const areaMoles = moles.filter(mole => {
+            const distance = getDistance(
+                area.latitude,
+                area.longitude,
+                Number(mole.latitude),
+                Number(mole.longitude)
+            );
 
+            return distance <= area.radius;
+        });
+
+        if (areaMoles.length === 0) return '0%';
+
+        const total = areaMoles.reduce(
+            (sum, mole) => sum + Number(mole.verdict),
+            0
+        );
+
+        const average = total / areaMoles.length;
+
+        return `${average.toFixed(0)}%`;
+    }
+    
     function getDistance(lat1, lon1, lat2, lon2) {
-        const R = 6371000; // Earth radius in meters
+        const R = 6371000;
 
-        const toRad = (degrees) => degrees * Math.PI / 180;
+        const toRad = degrees => degrees * Math.PI / 180;
 
         const dLat = toRad(lat2 - lat1);
         const dLon = toRad(lon2 - lon1);
@@ -188,47 +175,12 @@ export default function MapScreen() {
         return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
     }
 
-    function getMedian(values) {
-        if (values.length === 0) return null;
-
-        const sorted = [...values].sort((a, b) => a - b);
-        const mid = Math.floor(sorted.length / 2);
-
-        return sorted.length % 2 !== 0
-            ? sorted[mid]
-            : (sorted[mid - 1] + sorted[mid]) / 2;
-    }
-
-    function getAreaDisplay(area) {
-
-        
-        const areaMoles = moles.filter(mole => {
-            const distance = getDistance(
-                area.latitude,
-                area.longitude,
-                mole.latitude,
-                mole.longitude
-            );
-
-            return distance <= area.radius;
-        });
-
-        
-        const verdicts = areaMoles.map(mole => mole.verdict);
-
-       
-        const median = getMedian(verdicts);
-
-        if (median === null) return "No data";
-
-        return `${median}%`;
-    }
     function handleLongPress(event) {
         const { coordinate } = event.nativeEvent;
 
         setNewAreaCoordinates(coordinate);
         setNewAreaName('');
-        setNewAreaRadius('100');
+        setNewAreaRadius('');
         setShowNewArea(true);
     }
 
@@ -271,7 +223,6 @@ export default function MapScreen() {
         }
     }
 
-
     return (
         <View style={styles.container}>
 
@@ -288,7 +239,7 @@ export default function MapScreen() {
 
                     <TextInput
                         style={styles.newAreaInput}
-                        placeholder="Enter area radius"
+                        placeholder="Enter area radius (km)"
                         keyboardType="numeric"
                         value={newAreaRadius}
                         onChangeText={setNewAreaRadius}
@@ -317,65 +268,46 @@ export default function MapScreen() {
                 showsUserLocation={true}
                 showsMyLocationButton={true}
                 onLongPress={handleLongPress}
-                
             >
-            {hospitals.map((hospital) => (
-                <Marker
-                    key={hospital.id}
-                    coordinate={{
-                        latitude: Number(hospital.latitude),
-                        longitude: Number(hospital.longitude),
-                    }}
-                    title={hospital.name}
-                    description="Hospital"
-                >
-                    <View style={{
-                        backgroundColor: 'white',
-                        padding: 6,
-                        borderRadius: 20,
-                        elevation: 5,
-                    }}>
-                        <Hospital size={32} color="red" />
-                    </View>
-                </Marker>
-            ))}
-            {moles.map((mole) => (
-                <Marker
-                    key={mole.id}
-                    coordinate={{
-                        latitude: Number(mole.latitude),
-                        longitude: Number(mole.longitude),
-                    }}
-                    title={mole.reportedBy}
-                    description={`Verdict: ${mole.verdict}%`}
-                />
-            ))}
-            {areas.map((area) => (
-        <React.Fragment key={area.id}>
-            <Circle
-                center={{
-                    latitude: area.latitude,
-                    longitude: area.longitude,
-                }}
-                radius={area.radius}
-                strokeColor="rgba(0, 120, 255, 0.9)"
-                fillColor="rgba(0, 120, 255, 0.15)"
-                strokeWidth={2}
-            />
 
-            <Marker
-                coordinate={{
-                    latitude: area.latitude + (area.radius / 111320),
-                    longitude: area.longitude,
-                }}
-                anchor={{ x: 0.5, y: 0.5 }}
-            >
-                <Text style={{ fontWeight: 'bold', color: 'blue' }}>
-                    {getAreaDisplay(area)}
-                </Text>
-            </Marker>
-        </React.Fragment>
-    ))}
+                {moles.map((mole) => (
+                    <Marker
+                        key={mole.id}
+                        coordinate={{
+                            latitude: Number(mole.latitude),
+                            longitude: Number(mole.longitude),
+                        }}
+                        title={mole.reportedBy}
+                        description={`Verdict: ${mole.verdict}%`}
+                    />
+                ))}
+
+                {areas.map((area) => (
+                    <React.Fragment key={area.id}>
+                        <Circle
+                            center={{
+                                latitude: area.latitude,
+                                longitude: area.longitude,
+                            }}
+                            radius={area.radius}
+                            strokeColor="rgba(0, 120, 255, 0.9)"
+                            fillColor="rgba(0, 120, 255, 0.15)"
+                            strokeWidth={2}
+                        />
+
+                        <Marker
+                            coordinate={{
+                                latitude: area.latitude + (area.radius / 111320),
+                                longitude: area.longitude,
+                            }}
+                            anchor={{ x: 0.5, y: 0.5 }}
+                        >
+                            <Text style={{ fontWeight: 'bold', color: 'blue' }}>
+                                {getAreaDisplay(area)}
+                            </Text>
+                        </Marker>
+                    </React.Fragment>
+                ))}
             </MapView>
         </View>
     );

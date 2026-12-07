@@ -131,7 +131,7 @@ export default function HistoryScreen( { navigation } ) {
                                     onPress={() => navigation.navigate('Map')}
                                 >
                                     <Text style={styles.buttonText} >
-                                        Hospitals
+                                        Find average on the map
                                     </Text>
                                 </Pressable>
                             )}

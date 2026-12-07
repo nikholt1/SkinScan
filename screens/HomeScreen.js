@@ -82,7 +82,7 @@ export default function HomeScreen({ navigation }) {
 
                     <View style={styles.secondaryTextContainer}>
                         <Text style={styles.secondaryButtonText}>
-                            Hospitals Nearby
+                            Scans on the Map
                         </Text>
                         <Text style={styles.secondarySubtitle}>
                             Find the nearest hospital.

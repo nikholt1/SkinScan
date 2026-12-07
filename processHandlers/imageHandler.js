@@ -1,4 +1,3 @@
-import { Alert } from 'react-native';
 import * as Location from 'expo-location';
 import { auth, db, storage } from '../firebase.js';
 
@@ -29,7 +28,6 @@ export async function uploadImage(uri, verdict, name, journal, timestamp) {
 
         console.log('Starting image upload...');
 
-        // Get location
         const permission = await Location.requestForegroundPermissionsAsync();
 
         if (permission.status !== 'granted') {
@@ -40,7 +38,6 @@ export async function uploadImage(uri, verdict, name, journal, timestamp) {
             accuracy: Location.Accuracy.Balanced
         });
 
-        // Create Firestore document
         const docRef = await addDoc(collection(db, 'moles'), {
             Date: timestamp,
             ImageURL: null,
@@ -56,13 +53,11 @@ export async function uploadImage(uri, verdict, name, journal, timestamp) {
 
         console.log('Firestore document created:', docRef.id);
 
-        // Convert local image URI into Blob
         const response = await fetch(uri);
         const blob = await response.blob();
 
         console.log('Image converted to Blob:', blob.size);
 
-        // Upload to Firebase Storage
         const imageRef = ref(storage, `moles/${docRef.id}.jpg`);
 
         await uploadBytes(imageRef, blob, {
@@ -71,10 +66,8 @@ export async function uploadImage(uri, verdict, name, journal, timestamp) {
 
         console.log('Image uploaded to Firebase Storage');
 
-        // Get download URL
         const downloadURL = await getDownloadURL(imageRef);
 
-        // Update Firestore document
         await updateDoc(docRef, {
             ImageURL: downloadURL
         });
@@ -153,7 +146,6 @@ export async function scanImage(uri) {
         throw new Error('No image URI provided');
     }
 
-    // Read local image
     const imageResponse = await fetch(uri);
 
     if (!imageResponse.ok) {
@@ -162,7 +154,6 @@ export async function scanImage(uri) {
 
     const blob = await imageResponse.blob();
 
-    // Send image to Flask
     const response = await fetch(API_URL, {
         method: 'POST',
         headers: {
@@ -189,8 +180,6 @@ export async function scanImage(uri) {
 }
 
 
-// Delete image from Firebase Storage / Firestore
-export async function deleteImage(imageId) {
 
-}
+
 

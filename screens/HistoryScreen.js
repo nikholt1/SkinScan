@@ -17,30 +17,7 @@ import { getImages } from '../processHandlers/imageHandler.js';
 
 export default function HistoryScreen( { navigation } ) {
 
-    // TEST IMAGES
-    // const images = [
-    //     {
-    //         id: 'test1',
-    //         image: 'https://treatcancer.com/wp-content/uploads/2022/08/Normal-mole-2.png',
-    //         timeStamp: '16.11.2026, 15.02.00',
-    //         journal: 'Patient feels mild disconfort and itchiness. Initial observation does not show any signs of melanoma',
-    //         name: 'John Doe', 
-    //         verdict: 0.4,
-    //         reportedBy: 'Dr. Jane Doe'
-    //     },
-    //     {
-    //         id: 'test2',
-    //         image: 'https://patch.com/img/cdn/users/2587664/2014/11/raw/546d5945cd6a9.jpg',
-    //         timeStamp: '17.11.2026, 10.30.00',
-    //         journal: 'Patient feels strong disconfort, itchiness and pain around the skin mold. Initial observation show mild signs of melanoma, with dark edges around the mold reaching out through the initial normal mold edges.',
-    //         name: 'John Doe', 
-    //         verdict: 0.65,
-    //         reportedBy: 'Dr. Jane Doe'
-    //     }
-    // ];
 
-    // REAL FIREBASE IMAGES
-    
     const [images, setImages] = useState([]);
 
     useEffect(() => {
@@ -64,7 +41,7 @@ export default function HistoryScreen( { navigation } ) {
                         style={styles.cardImage}
                         resizeMode="cover"
                     />
-                    {/* <ThreeScene /> */}
+                    
                     
                     <View style={styles.cardContainer}>
 

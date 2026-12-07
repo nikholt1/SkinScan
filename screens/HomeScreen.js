@@ -85,7 +85,7 @@ export default function HomeScreen({ navigation }) {
                             Scans on the Map
                         </Text>
                         <Text style={styles.secondarySubtitle}>
-                            Find the nearest hospital.
+                            Find average skin health in your area.
                         </Text>
                     </View>
                 </Pressable>

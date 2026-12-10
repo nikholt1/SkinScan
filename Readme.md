@@ -107,3 +107,50 @@ getImages function takes setImages in the input parameter. then i gets the colle
 it uses onSnapshot which is a firebase real time listener, which listens for changes, here unsubscribe stores the function that stops the listener. 
 
 hereafter we retrieve the images and the docs 
+
+### HistoryScreen.js
+The history screen uses images useState to store the images, in a useEffect it gets the images from the imageHandler.js.
+
+thereafter wwe have a expanded journal which is firstly set to null in a useState. 
+
+Since its a list of images and their correspinding data, we place it all in a scrollview. 
+
+inline we map the images, for each item, we render the image, and its corresponding data.
+
+for each item, the journal expanded useState is always false at first, so we can inline check for the journal expansion. if the journal is expanded it will show the current items journal, while we on a onPress pressable can set the journal expanded on the items id. 
+
+this allows it in the map for each item to check if the journal id fits the useState expanded journal, to show the item.journal.
+
+then we conditionally render a message depending on the versdict. 
+and if the verdict is over 0.5 we render a button that takes us to the map, using the native navigation navigate function and methd.
+
+### MapScreen.js
+Lastly we have the mapScreen, this is where we can see all the scans per the location of the user when they made the scan.
+
+Likewise we can make new areas for the scans on the map.
+
+in the MapScreen function we have useStates for location, Tracking the user, moles, areas, showNewArea, newAreaCoordinates, newAreaName and newAreaRadius.
+
+firstly in a useEffect we get the registered moles by using the firebase getDocs to retrieve them from the db. 
+then we can update the moleList with a snapshot of the docs and map for each doc, set the data for each mole.
+
+then we get the areas the same way from firebase
+
+then we can obtain out location by requesting foreground permissions, and get the current position in asyncronous mode. we then take the location functions watchPosition to get the current possition in an 2000 milisecond interval and a distance of 0.1.
+
+when we pan drag the map, we want to set the track user to false. if the trackUserRef is true, the watchPosition will update the map to the users position on each update interval.
+
+we set the initial region to copenhagen, where we start in copenhagen and after the first update interval the track user is still true before the drag, which will take us to the users position after 2 miliseconds. 
+
+for the area we filter the moles by geographical distance, here it iterates through the moles. For every mole, it gets the areas latitude and longitude, retrieves the moles latitude and longitude, calculates the distance between them using getDistance checks whether the distance is smaller than or equal to the areas radius.
+and returns the average of the moles verdicts for the specific area.
+
+Then we have the handle long press, which sets a new areacoordinates to the coordinate of the event press, and clean the inputs.
+
+Then we have teh savenewArea, which takes the input number and times it by 1000 to retrieve km. sets the name and radius of the new area, and then creates a new document through firebases addDoc.
+
+lastly we have the view, where we conditionally render "showNewArea" which takes the area name, and radius in KM, and gives a "save" or "cancel" button. 
+
+thereafter we have the mapview, which through a map of the moles show a marker for each mole, and a mpa of the areas and show a circle for each area. and makes a marker with the areas average verdict.
+
+
